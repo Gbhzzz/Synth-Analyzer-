@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Synth Analyzer</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=Bebas+Neue&display=swap');
+
+:root {
+  --bg: #04080d;
+  --s1: #080f17;
+  --s2: #0c1820;
+  --border: #132030;
+  --border2: #1e3048;
+  --bull: #05f0a0;
+  --bear: #f03060;
+  --warn: #f0c030;
+  --accent: #0088ff;
+  --text: #8fafc8;
+  --bright: #c8e0f0;
+  --muted: #2a4860;
+  --step: #a060ff;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  min-height: 100vh;
+}
+
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.08) 2px, rgba(0,0,0,0.08) 4px);
+  pointer-events: none;
+  z-index: 999;
+}
+
+.wrap { max-width: 480px; margin: 0 auto; padding: 16px 12px 80px; }
+
+.hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.logo {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 28px;
+  letter-spacing: 3px;
+  color: var(--bright);
+  line-height: 1;
+}
+.logo em { color: var(--accent); font-style: normal; }
+.version { font-size: 9px; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; margin-top: 2px; }
+
+/* Mode toggle */
+.mode-toggle {
+  display: flex;
+  background: var(--s2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 3px;
+  margin-bottom: 14px;
+  gap: 3px;
+}
+
+.mode-btn {
+  flex: 1;
+  padding: 9px 6px;
+  border-radius: 4px;
+  border: none;
+  background: transparent;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+  transition: all 0.15s;
+  text-align: center;
+  letter-spacing: 0.5px;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.mode-btn.active {
+  background: var(--accent);
+  color: #fff;
+}
+
+.mode-btn.active.balanced {
+  background: linear-gradient(135deg, #7040ff, #0088ff);
+}
+
+.mode-desc {
+  font-size: 9px;
+  color: var(--muted);
+  letter-spacing: 1px;
+  margin-bottom: 14px;
+  padding: 7px 10px;
+  background: var(--s1);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  line-height: 1.5;
+}
+
+.mode-desc span { color: var(--accent); }
+.mode-desc span.bal { color: #9070ff; }
+
+/* Instrument pills */
+.pills {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.pill {
+  background: var(--s1);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  padding: 8px 4px;
+  border-radius: 4px;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.12s;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.pill:active { transform: scale(0.96); }
+.pill.active { background: rgba(0,136,255,0.12); border-color: var(--accent); color: var(--accent); }
+.pill.step-active { background: rgba(160,96,255,0.12); border-color: var(--step); color: var(--step); }
+
+.tf-row { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
+
+.tf-btn {
+  background: var(--s1);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  padding: 5px 10px;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: all 0.12s;
+}
+
+.tf-btn.active { border-color: var(--border2); color: var(--bright); background: var(--s2); }
+
+.card {
+  background: var(--s1);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 14px;
+  margin-bottom: 10px;
+}
+
+.card-label {
+  font-size: 9px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+
+.candle-inputs { display: flex; flex-direction: column; gap: 8px; }
+
+.candle-row {
+  display: grid;
+  grid-template-columns: 22px 1fr 1fr 1fr 1fr;
+  gap: 4px;
+  align-items: center;
+}
+
+.c-num { font-size: 9px; color: var(--muted); text-align: center; }
+
+.c-inp {
+  background: var(--s2);
+  border: 1px solid var(--border);
+  color: var(--bright);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  padding: 8px 4px;
+  border-radius: 3px;
+  text-align: center;
+  width: 100%;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color 0.1s;
+}
+
+.c-inp:focus { outline: none; border-color: var(--accent); background: rgba(0,136,255,0.06); }
+.c-inp::placeholder { color: var(--muted); font-size: 10px; }
+
+/* Highlight most recent candles */
+.candle-row.recent .c-inp { border-color: rgba(0,136,255,0.25); }
+.candle-row.latest .c-inp { border-color: rgba(5,240,160,0.35); background: rgba(5,240,160,0.04); }
+
+.col-headers {
+  display: grid;
+  grid-template-columns: 22px 1fr 1fr 1fr 1fr;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.col-hdr { font-size: 9px; letter-spacing: 1px; color: var(--muted); text-align: center; }
+
+.btn-row { display: flex; gap: 8px; margin-top: 12px; }
+
+.btn-analyze {
+  flex: 1;
+  background: var(--accent);
+  border: none;
+  color: #fff;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 18px;
+  letter-spacing: 2px;
+  padding: 12px;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: all 0.12s;
+}
+
+.btn-analyze:active { transform: scale(0.97); background: #0077ee; }
+
+.btn-small {
+  background: var(--s2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  padding: 12px 10px;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: all 0.12s;
+  white-space: nowrap;
+}
+
+.btn-small:active { transform: scale(0.97); }
+
+/* RESULTS */
+#results { display: none; }
+
+.bias-block {
+  border-radius: 6px;
+  padding: 18px 14px;
+  margin-bottom: 10px;
+  border: 1px solid;
+  position: relative;
+  overflow: hidden;
+}
+
+.bias-block::before {
+  content: '';
+  position: absolute;
+  top: -40px; right: -40px;
+  width: 120px; height: 120px;
+  border-radius: 50%;
+  opacity: 0.06;
+}
+
+.bias-block.bull { background: rgba(5,240,160,0.05); border-color: rgba(5,240,160,0.3); }
+.bias-block.bull::before { background: var(--bull); }
+.bias-block.bear { background: rgba(240,48,96,0.05); border-color: rgba(240,48,96,0.3); }
+.bias-block.bear::before { background: var(--bear); }
+.bias-block.neutral { background: rgba(240,192,48,0.05); border-color: rgba(240,192,48,0.3); }
+.bias-block.neutral::before { background: var(--warn); }
+
+.bias-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; }
+
+.bias-label {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 52px;
+  line-height: 1;
+  letter-spacing: 2px;
+}
+
+.bull .bias-label { color: var(--bull); text-shadow: 0 0 30px rgba(5,240,160,0.4); }
+.bear .bias-label { color: var(--bear); text-shadow: 0 0 30px rgba(240,48,96,0.4); }
+.neutral .bias-label { color: var(--warn); }
+
+.bias-right { text-align: right; }
+
+.conf-pct {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 32px;
+  line-height: 1;
+}
+
+.bull .conf-pct { color: var(--bull); }
+.bear .conf-pct { color: var(--bear); }
+.neutral .conf-pct { color: var(--warn); }
+
+.conf-track {
+  width: 80px;
+  height: 3px;
+  background: var(--border);
+  border-radius: 2px;
+  margin: 6px 0 0 auto;
+  overflow: hidden;
+}
+
+.conf-fill { height: 100%; border-radius: 2px; transition: width 0.5s ease; }
+.bull .conf-fill { background: var(--bull); }
+.bear .conf-fill { background: var(--bear); }
+.neutral .conf-fill { background: var(--warn); }
+
+.bias-sub { font-size: 9px; letter-spacing: 1px; color: var(--muted); margin-top: 2px; }
+.bias-note { font-size: 11px; color: var(--text); line-height: 1.6; padding-top: 12px; border-top: 1px solid var(--border); }
+
+/* R:R badge */
+.rr-badge {
+  display: inline-block;
+  font-size: 10px;
+  padding: 3px 10px;
+  border-radius: 10px;
+  font-weight: 700;
+  margin-top: 8px;
+}
+
+.rr-good { background: rgba(5,240,160,0.15); color: var(--bull); border: 1px solid rgba(5,240,160,0.3); }
+.rr-ok { background: rgba(240,192,48,0.15); color: var(--warn); border: 1px solid rgba(240,192,48,0.3); }
+.rr-bad { background: rgba(240,48,96,0.15); color: var(--bear); border: 1px solid rgba(240,48,96,0.3); }
+
+.chart-wrap {
+  margin-bottom: 10px;
+  background: var(--s1);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px 10px 6px;
+}
+
+canvas { display: block; width: 100%; }
+
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.stat-box {
+  background: var(--s1);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 10px 8px;
+  text-align: center;
+}
+
+.stat-lbl { font-size: 8px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }
+.stat-val { font-size: 14px; font-weight: 700; color: var(--bright); }
+
+.signal-list { display: flex; flex-direction: column; gap: 0; }
+
+.sig-item {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.sig-item:last-child { border-bottom: none; }
+.sig-icon { font-size: 13px; flex-shrink: 0; margin-top: 1px; }
+.sig-text { font-size: 11px; color: var(--text); line-height: 1.5; }
+.sig-text b { color: var(--bright); }
+
+.levels-list { display: flex; flex-direction: column; gap: 0; }
+
+.lev-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.lev-row:last-child { border-bottom: none; }
+.lev-name { font-size: 9px; letter-spacing: 1px; color: var(--muted); text-transform: uppercase; }
+.lev-val { font-size: 13px; font-weight: 600; }
+.lev-tag { font-size: 8px; padding: 2px 7px; border-radius: 10px; }
+.tag-supply { background: rgba(240,48,96,0.15); color: var(--bear); }
+.tag-demand { background: rgba(5,240,160,0.15); color: var(--bull); }
+.tag-mid { background: rgba(240,192,48,0.12); color: var(--warn); }
+.tag-cur { background: rgba(200,224,240,0.08); color: var(--bright); }
+
+.scalp-box {
+  background: var(--s1);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 14px;
+  margin-bottom: 10px;
+}
+
+.scalp-title { font-size: 9px; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; margin-bottom: 12px; }
+
+.scalp-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.scalp-item {
+  background: var(--s2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 9px 10px;
+}
+
+.scalp-item-lbl { font-size: 8px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.scalp-item-val { font-size: 15px; font-weight: 700; }
+
+.exhaust-bar-track {
+  height: 8px;
+  background: var(--s2);
+  border-radius: 4px;
+  overflow: hidden;
+  margin-top: 8px;
+  border: 1px solid var(--border);
+}
+
+.exhaust-fill { height: 100%; border-radius: 4px; transition: width 0.5s ease; }
+
+.exhaust-label-row {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: 9px;
+  color: var(--muted);
+}
+
+.step-note {
+  background: rgba(160,96,255,0.08);
+  border: 1px solid rgba(160,96,255,0.25);
+  border-radius: 5px;
+  padding: 10px 12px;
+  font-size: 10px;
+  color: #c0a0ff;
+  margin-bottom: 10px;
+  line-height: 1.6;
+}
+
+/* Skip warning */
+.skip-warn {
+  background: rgba(240,48,96,0.08);
+  border: 1px solid rgba(240,48,96,0.3);
+  border-radius: 6px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  font-size: 11px;
+  color: var(--bear);
+  line-height: 1.6;
+}
+
+.skip-warn b { color: #ff6080; }
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-in { animation: fadeUp 0.25s ease forwards; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hdr">
+    <div>
+      <div class="logo">SYNTH<em>.</em>READ</div>
+      <div class="version">Synthetic Indices Analyzer · v3</div>
+    </div>
+  </div>
+
+  <!-- Mode toggle -->
+  <div class="mode-toggle">
+    <button class="mode-btn active" id="btn5" onclick="setMode(5)">⚡ SCALP · 5 CANDLES</button>
+    <button class="mode-btn balanced" id="btn10" onclick="setMode(10)">⚖ BALANCED · 10 CANDLES</button>
+  </div>
+
+  <div class="mode-desc" id="modeDesc">
+    <span>SCALP MODE</span> · Best for M5 quick entries · Short burst setups · Use H1 for direction first
+  </div>
+
+  <!-- Instruments -->
+  <div class="pills">
+    <div class="pill active" onclick="setInst(this,'VX75','VIX 75 Index')">VX75</div>
+    <div class="pill" onclick="setInst(this,'VX10','VIX 10 Index')">VX10</div>
+    <div class="pill" onclick="setInst(this,'EGI1','Exp Growth Index 1')">EGI1</div>
+    <div class="pill" onclick="setInst(this,'EGI2','Exp Growth Index 2')">EGI2</div>
+    <div class="pill" onclick="setInst(this,'STEP','Step Index')">STEP</div>
+    <div class="pill" onclick="setInst(this,'CRASH1K','Crash 1000')">CRASH</div>
+  </div>
+
+  <!-- Timeframe -->
+  <div class="tf-row" id="tfRow"></div>
+
+  <!-- Candle input -->
+  <div class="card">
+    <div class="card-label" id="candleLabel">Last 5 Candles — Candle 5 = Most Recent</div>
+    <div class="col-headers">
+      <div class="col-hdr"></div>
+      <div class="col-hdr">O</div>
+      <div class="col-hdr">H</div>
+      <div class="col-hdr">L</div>
+      <div class="col-hdr">C</div>
+    </div>
+    <div class="candle-inputs" id="candleInputs"></div>
+    <div class="btn-row">
+      <button class="btn-analyze" onclick="analyze()">ANALYZE</button>
+      <button class="btn-small" onclick="loadDemo()">DEMO</button>
+      <button class="btn-small" onclick="clearAll()">CLR</button>
+    </div>
+  </div>
+
+  <!-- Results -->
+  <div id="results">
+    <div class="chart-wrap animate-in">
+      <div class="card-label" style="margin-bottom:8px">PRICE STRUCTURE</div>
+      <canvas id="cv" height="140"></canvas>
+    </div>
+
+    <!-- Skip warning -->
+    <div id="skipWarn" class="skip-warn" style="display:none"></div>
+
+    <div id="biasBlock" class="bias-block animate-in">
+      <div class="bias-top">
+        <div>
+          <div id="biasLbl" class="bias-label">—</div>
+          <div class="bias-sub" id="biasSub"></div>
+          <div id="rrBadge"></div>
+        </div>
+        <div class="bias-right">
+          <div id="confPct" class="conf-pct">0%</div>
+          <div class="bias-sub">CONFIDENCE</div>
+          <div class="conf-track"><div id="confFill" class="conf-fill" style="width:0%"></div></div>
+        </div>
+      </div>
+      <div id="biasNote" class="bias-note"></div>
+    </div>
+
+    <div id="stepNote" class="step-note" style="display:none">
+      ⬡ <b>Step Index detected.</b> Fixed 0.1-pip steps — focus on consecutive step direction and compression count. SL/TP adjusted to step multiples.
+    </div>
+
+    <div class="card animate-in">
+      <div class="card-label">MOMENTUM EXHAUSTION</div>
+      <div style="font-size:10px;color:var(--text)" id="exhaustText"></div>
+      <div class="exhaust-bar-track">
+        <div class="exhaust-fill" id="exhaustFill"></div>
+      </div>
+      <div class="exhaust-label-row">
+        <span>FRESH</span><span>CAUTION</span><span>EXHAUSTED</span>
+      </div>
+    </div>
+
+    <div class="stats-row animate-in">
+      <div class="stat-box">
+        <div class="stat-lbl">Structure</div>
+        <div class="stat-val" id="statStruct">—</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-lbl">Avg Range</div>
+        <div class="stat-val" id="statATR">—</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-lbl">Last Body%</div>
+        <div class="stat-val" id="statBody">—</div>
+      </div>
+    </div>
+
+    <div class="card animate-in">
+      <div class="card-label">SIGNALS DETECTED</div>
+      <div class="signal-list" id="sigList"></div>
+    </div>
+
+    <div class="card animate-in">
+      <div class="card-label">KEY LEVELS</div>
+      <div class="levels-list" id="levList"></div>
+    </div>
+
+    <div class="scalp-box animate-in">
+      <div class="scalp-title" id="scalpTitle">Scalp Setup — Short Burst</div>
+      <div class="scalp-grid" id="scalpGrid"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+let inst = 'VX75', instFull = 'VIX 75 Index', tf = 'M5', isStep = false, mode = 5;
+
+const TF_SCALP = ['M1','M5','M15','H1'];
+const TF_BALANCED = ['M5','M15','M30','H1','H4'];
+
+function setMode(m) {
+  mode = m;
+  document.getElementById('btn5').className = 'mode-btn' + (m===5?' active':'');
+  document.getElementById('btn10').className = 'mode-btn balanced' + (m===10?' active':'');
+  const desc = document.getElementById('modeDesc');
+  if (m===5) {
+    desc.innerHTML = '<span>SCALP MODE</span> · Best for M5 quick entries · Short burst setups · Use H1 for direction first';
+    tf = 'M5';
+  } else {
+    desc.innerHTML = '<span class="bal">BALANCED MODE</span> · Works on M15, M30, H1 · Swing + day trade setups · More structure data, fewer false signals';
+    tf = 'M15';
+  }
+  buildTF();
+  buildRows();
+  document.getElementById('results').style.display = 'none';
+}
+
+function buildTF() {
+  const tfs = mode===5 ? TF_SCALP : TF_BALANCED;
+  const row = document.getElementById('tfRow');
+  row.innerHTML = tfs.map(t =>
+    `<div class="tf-btn${t===tf?' active':''}" onclick="setTF(this,'${t}')">${t}</div>`
+  ).join('');
+}
+
+function setTF(el, t) {
+  document.querySelectorAll('.tf-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  tf = t;
+}
+
+function buildRows() {
+  const n = mode;
+  document.getElementById('candleLabel').textContent = `Last ${n} Candles — Candle ${n} = Most Recent`;
+  const ci = document.getElementById('candleInputs');
+  ci.innerHTML = '';
+  for (let i = 1; i <= n; i++) {
+    const isLatest = i === n;
+    const isRecent = i >= n - 1 && !isLatest;
+    ci.innerHTML += `
+      <div class="candle-row${isLatest?' latest':isRecent?' recent':''}">
+        <div class="c-num">${i}</div>
+        <input class="c-inp" id="o${i}" type="number" placeholder="O" step="any" inputmode="decimal">
+        <input class="c-inp" id="h${i}" type="number" placeholder="H" step="any" inputmode="decimal">
+        <input class="c-inp" id="l${i}" type="number" placeholder="L" step="any" inputmode="decimal">
+        <input class="c-inp" id="c${i}" type="number" placeholder="C" step="any" inputmode="decimal">
+      </div>`;
+  }
+}
+
+function setInst(el, code, full) {
+  document.querySelectorAll('.pill').forEach(p => { p.classList.remove('active','step-active'); });
+  isStep = code === 'STEP';
+  el.classList.add(isStep ? 'step-active' : 'active');
+  inst = code; instFull = full;
+}
+
+// Demo data
+const demos5 = {
+  VX75: [[1248.20,1252.80,1247.10,1251.40],[1251.40,1254.60,1249.80,1250.30],[1250.30,1251.00,1244.90,1245.80],[1245.80,1248.20,1244.50,1247.60],[1247.60,1253.40,1247.00,1252.90]],
+  VX10: [[8234.10,8238.50,8231.20,8236.80],[8236.80,8240.10,8234.90,8235.50],[8235.50,8236.20,8229.40,8230.10],[8230.10,8232.80,8228.90,8231.70],[8231.70,8237.50,8230.80,8236.20]],
+  EGI1: [[1102.40,1105.20,1100.80,1104.10],[1104.10,1107.50,1103.20,1106.80],[1106.80,1108.10,1104.50,1105.30],[1105.30,1106.00,1102.10,1103.40],[1103.40,1108.70,1102.80,1107.90]],
+  EGI2: [[2840.10,2845.60,2838.20,2843.90],[2843.90,2848.30,2842.10,2844.70],[2844.70,2845.90,2839.50,2840.80],[2840.80,2843.20,2839.10,2842.50],[2842.50,2849.10,2841.80,2848.30]],
+  STEP: [[8823.40,8823.50,8823.30,8823.40],[8823.40,8823.60,8823.40,8823.50],[8823.50,8823.50,8823.30,8823.30],[8823.30,8823.40,8823.20,8823.40],[8823.40,8823.70,8823.40,8823.60]],
+  CRASH1K: [[9102.10,9108.40,9101.50,9107.20],[9107.20,9112.60,9106.80,9108.50],[9108.50,9109.10,9104.20,9105.80],[9105.80,9107.40,9104.60,9106.70],[9106.70,9113.20,9106.10,9112.40]],
+};
+
+const demos10 = {
+  VX75: [[1240.10,1244.80,1238.50,1243.20],[1243.20,1247.60,1241.80,1246.40],[1246.40,1248.20,1243.10,1244.50],[1244.50,1245.80,1240.30,1241.90],[1241.90,1243.50,1239.60,1242.80],[1242.80,1246.10,1241.50,1245.30],[1245.30,1249.70,1244.20,1248.90],[1248.90,1252.10,1247.60,1251.40],[1251.40,1254.60,1249.80,1250.30],[1250.30,1256.40,1249.90,1255.80]],
+  VX10: [[8220.10,8225.40,8218.20,8223.80],[8223.80,8228.60,8221.40,8227.10],[8227.10,8229.50,8224.30,8225.90],[8225.90,8227.20,8221.80,8222.60],[8222.60,8224.10,8219.40,8223.00],[8223.00,8226.80,8221.60,8225.40],[8225.40,8229.90,8224.10,8228.70],[8228.70,8232.50,8227.20,8231.40],[8231.40,8234.60,8229.80,8230.90],[8230.90,8236.50,8230.10,8235.80]],
+  EGI1: [[1095.40,1099.20,1093.80,1097.60],[1097.60,1101.50,1096.20,1100.30],[1100.30,1103.10,1098.50,1099.80],[1099.80,1101.20,1096.40,1097.60],[1097.60,1099.10,1094.80,1098.20],[1098.20,1102.40,1097.10,1101.80],[1101.80,1105.20,1100.80,1104.10],[1104.10,1107.50,1103.20,1106.80],[1106.80,1108.10,1104.50,1105.30],[1105.30,1110.70,1104.80,1109.90]],
+  EGI2: [[2820.10,2826.40,2818.20,2824.80],[2824.80,2829.60,2823.10,2828.30],[2828.30,2831.50,2826.40,2827.90],[2827.90,2829.20,2824.60,2825.80],[2825.80,2827.40,2822.10,2826.20],[2826.20,2830.80,2825.10,2829.60],[2829.60,2834.10,2828.30,2833.40],[2833.40,2838.60,2832.10,2837.80],[2837.80,2840.50,2836.20,2839.10],[2839.10,2846.80,2838.40,2845.90]],
+  STEP: [[8820.10,8820.20,8820.00,8820.10],[8820.10,8820.30,8820.10,8820.20],[8820.20,8820.20,8820.00,8820.00],[8820.00,8820.10,8819.90,8820.00],[8820.00,8820.20,8820.00,8820.10],[8820.10,8820.40,8820.10,8820.30],[8820.30,8820.50,8820.20,8820.40],[8820.40,8820.60,8820.30,8820.50],[8820.50,8820.70,8820.40,8820.60],[8820.60,8820.90,8820.50,8820.80]],
+  CRASH1K: [[9085.10,9092.40,9084.20,9090.80],[9090.80,9096.60,9089.40,9095.10],[9095.10,9098.30,9092.80,9094.60],[9094.60,9096.10,9090.40,9091.80],[9091.80,9093.50,9088.60,9092.40],[9092.40,9097.80,9091.10,9096.50],[9096.50,9101.20,9095.30,9100.40],[9100.40,9105.60,9099.10,9104.20],[9104.20,9107.80,9102.50,9103.90],[9103.90,9110.40,9103.10,9109.60]],
+};
+
+function loadDemo() {
+  const data = mode===5 ? demos5 : demos10;
+  const d = data[inst] || data.VX75;
+  for (let i = 1; i <= mode; i++) {
+    document.getElementById(`o${i}`).value = d[i-1][0];
+    document.getElementById(`h${i}`).value = d[i-1][1];
+    document.getElementById(`l${i}`).value = d[i-1][2];
+    document.getElementById(`c${i}`).value = d[i-1][3];
+  }
+}
+
+function clearAll() {
+  for (let i = 1; i <= mode; i++) {
+    ['o','h','l','c'].forEach(f => { const el=document.getElementById(`${f}${i}`); if(el) el.value=''; });
+  }
+  document.getElementById('results').style.display = 'none';
+}
+
+function getCandles() {
+  const out = [];
+  for (let i = 1; i <= mode; i++) {
+    const o = +document.getElementById(`o${i}`).value;
+    const h = +document.getElementById(`h${i}`).value;
+    const l = +document.getElementById(`l${i}`).value;
+    const c = +document.getElementById(`c${i}`).value;
+    if (o && h && l && c && h >= Math.max(o,c) && l <= Math.min(o,c)) out.push({o,h,l,c,i});
+  }
+  return out;
+}
+
+function analyze() {
+  const cc = getCandles();
+  const minCandles = mode === 5 ? 3 : 5;
+  if (cc.length < minCandles) { alert(`Enter at least ${minCandles} valid candles.`); return; }
+  const r = engine(cc);
+  render(r, cc);
+}
+
+// ─── ENGINE ───────────────────────────────────────────
+function engine(cc) {
+  const n = cc.length;
+  const last = cc[n-1];
+  const prev = n>=2 ? cc[n-2] : null;
+  const allH = cc.map(c=>c.h), allL = cc.map(c=>c.l), allC = cc.map(c=>c.c);
+
+  // ATR
+  const trs = cc.map((c,i) => i===0 ? c.h-c.l : Math.max(c.h-c.l, Math.abs(c.h-cc[i-1].c), Math.abs(c.l-cc[i-1].c)));
+  const atr = trs.reduce((a,b)=>a+b,0)/trs.length;
+
+  // Decimal places
+  const dp = Math.max(...cc.map(c => { const s=c.c.toString().split('.')[1]; return s?s.length:0; }));
+  const fmt = v => v.toFixed(dp);
+
+  // Swing highs/lows (for 10 candles, use proper swing detection)
+  const swingHighs = [], swingLows = [];
+  if (n >= 5) {
+    for (let i=1; i<n-1; i++) {
+      if (cc[i].h > cc[i-1].h && cc[i].h > cc[i+1].h) swingHighs.push({idx:i, val:cc[i].h});
+      if (cc[i].l < cc[i-1].l && cc[i].l < cc[i+1].l) swingLows.push({idx:i, val:cc[i].l});
+    }
+  }
+
+  const swingHigh = Math.max(...allH);
+  const swingLow = Math.min(...allL);
+
+  // Structure — more robust for 10 candles
+  let structure = 'ranging';
+  if (swingHighs.length >= 2 && swingLows.length >= 2) {
+    const hhCheck = swingHighs[swingHighs.length-1].val > swingHighs[swingHighs.length-2].val;
+    const hlCheck = swingLows[swingLows.length-1].val > swingLows[swingLows.length-2].val;
+    const lhCheck = swingHighs[swingHighs.length-1].val < swingHighs[swingHighs.length-2].val;
+    const llCheck = swingLows[swingLows.length-1].val < swingLows[swingLows.length-2].val;
+    if (hhCheck && hlCheck) structure = 'bullish';
+    else if (lhCheck && llCheck) structure = 'bearish';
+  } else {
+    const firstClose = cc[0].c, lastClose = last.c, midClose = cc[Math.floor(n/2)].c;
+    if (lastClose > firstClose * 1.001 && lastClose > midClose) structure = 'bullish';
+    else if (lastClose < firstClose * 0.999 && lastClose < midClose) structure = 'bearish';
+  }
+
+  // BOS
+  let bos = null;
+  if (n >= 3) {
+    const ph = Math.max(...allH.slice(0,n-1));
+    const pl = Math.min(...allL.slice(0,n-1));
+    if (last.c > ph) bos = 'bull';
+    else if (last.c < pl) bos = 'bear';
+  }
+
+  // Candle patterns
+  const body = Math.abs(last.c - last.o);
+  const rng = last.h - last.l || 0.0001;
+  const topWick = last.h - Math.max(last.c,last.o);
+  const botWick = Math.min(last.c,last.o) - last.l;
+  const bodyPct = Math.round((body/rng)*100);
+  const isBullLast = last.c >= last.o;
+
+  const bullEngulf = prev && last.c>last.o && prev.c<prev.o && last.c>=prev.o && last.o<=prev.c;
+  const bearEngulf = prev && last.c<last.o && prev.c>prev.o && last.c<=prev.o && last.o>=prev.c;
+  const bullPin = !isStep && botWick > body*1.8 && botWick > topWick;
+  const bearPin = !isStep && topWick > body*1.8 && topWick > botWick;
+  const momBull = isBullLast && bodyPct >= 65;
+  const momBear = !isBullLast && bodyPct >= 65;
+  const doji = bodyPct < 15 && !isStep;
+
+  // Consecutive candles
+  let consec = 1, consecDir = isBullLast ? 'bull' : 'bear';
+  for (let i=n-2; i>=0; i--) {
+    if ((cc[i].c > cc[i].o) === isBullLast) consec++;
+    else break;
+  }
+
+  // Range expansion/contraction
+  const lastRange = last.h - last.l;
+  const rangeRatio = lastRange / (atr || 1);
+  const isExpanding = rangeRatio > 1.3;
+  const isContracting = rangeRatio < 0.6;
+
+  // Step
+  let stepRun = 0, stepDir = '';
+  if (isStep) {
+    stepDir = last.c > last.o ? 'up' : 'down';
+    for (let i=n-1; i>=0; i--) {
+      if ((cc[i].c > cc[i].o) === (last.c > last.o)) stepRun++;
+      else break;
+    }
+  }
+
+  // Order flow delta
+  const deltas = cc.map(c => { const r=c.h-c.l||1; return ((c.c-c.l)/r - 0.5)*2; });
+  const recentDelta = deltas.slice(-3).reduce((a,b)=>a+b,0);
+
+  // Price position
+  const pricePos = (last.c - swingLow) / ((swingHigh - swingLow) || 1);
+  const pp = (pricePos*100).toFixed(0);
+
+  // Exhaustion
+  let exhaustPct = 0;
+  exhaustPct += Math.min(35, consec * (mode===10 ? 6 : 10));
+  exhaustPct += Math.min(20, bodyPct * 0.2);
+  if (pricePos > 0.8 && consecDir==='bull') exhaustPct += 25;
+  if (pricePos < 0.2 && consecDir==='bear') exhaustPct += 25;
+  if (isStep && stepRun >= 4) exhaustPct += 20;
+  exhaustPct = Math.min(98, exhaustPct);
+
+  // ── DYNAMIC R:R based on actual levels ──
+  const distToSupply = swingHigh - last.c;
+  const distToDemand = last.c - swingLow;
+
+  let tp1Price, tp2Price, slPrice, rrRatio, rrGood;
+
+  if (structure === 'bullish' || bos === 'bull' || isBullLast) {
+    // Long: reward = room to supply, risk = room to demand (as SL proxy)
+    const reward = distToSupply;
+    const risk = Math.min(distToDemand, atr * 0.8);
+    slPrice = last.c - risk;
+    tp1Price = last.c + reward * 0.6; // 60% of way to supply for TP1
+    tp2Price = swingHigh; // full supply for TP2
+    rrRatio = reward > 0 && risk > 0 ? (reward * 0.6 / risk) : 1;
+  } else {
+    // Short: reward = room to demand, risk = room to supply (as SL proxy)
+    const reward = distToDemand;
+    const risk = Math.min(distToSupply, atr * 0.8);
+    slPrice = last.c + risk;
+    tp1Price = last.c - reward * 0.6;
+    tp2Price = swingLow;
+    rrRatio = reward > 0 && risk > 0 ? (reward * 0.6 / risk) : 1;
+  }
+
+  // Fallback to ATR if levels are too tight
+  if (rrRatio < 0.5 || !isFinite(rrRatio)) {
+    const slD = atr * 0.75;
+    const tp1D = atr * 1.2;
+    const tp2D = atr * 2.0;
+    slPrice = isBullLast ? last.c - slD : last.c + slD;
+    tp1Price = isBullLast ? last.c + tp1D : last.c - tp1D;
+    tp2Price = isBullLast ? last.c + tp2D : last.c - tp2D;
+    rrRatio = tp1D / slD;
+  }
+
+  rrGood = rrRatio >= 2.0 ? 'good' : rrRatio >= 1.5 ? 'ok' : 'bad';
+  const rrStr = rrRatio.toFixed(1) + ':1';
+
+  // Skip trade if R:R is bad
+  const shouldSkip = rrGood === 'bad';
+
+  // ── SCORING ──
+  let bull = 0, bear = 0;
+  const sigs = [];
+
+  if (structure === 'bullish') bull += mode===10 ? 3 : 2;
+  if (structure === 'bearish') bear += mode===10 ? 3 : 2;
+  if (bos==='bull') { bull+=3; sigs.push({t:'bull', txt:'<b>Bullish BOS</b> — last candle closed above prior range high. Trend continuation signal.'}); }
+  if (bos==='bear') { bear+=3; sigs.push({t:'bear', txt:'<b>Bearish BOS</b> — last candle closed below prior range low. Sellers in control.'}); }
+  if (bullEngulf) { bull+=2.5; sigs.push({t:'bull', txt:'<b>Bullish engulfing</b> — buyers fully absorbed prior bearish candle.'}); }
+  if (bearEngulf) { bear+=2.5; sigs.push({t:'bear', txt:'<b>Bearish engulfing</b> — sellers fully absorbed prior bullish candle.'}); }
+  if (bullPin) { bull+=2; sigs.push({t:'bull', txt:'<b>Bullish pin bar</b> — strong rejection of lower prices.'}); }
+  if (bearPin) { bear+=2; sigs.push({t:'bear', txt:'<b>Bearish pin bar</b> — strong rejection of highs.'}); }
+  if (momBull && !bullEngulf) { bull+=1.5; sigs.push({t:'bull', txt:`<b>Momentum candle</b> — ${bodyPct}% body ratio. Buyers pushing hard.`}); }
+  if (momBear && !bearEngulf) { bear+=1.5; sigs.push({t:'bear', txt:`<b>Momentum candle</b> — ${bodyPct}% body ratio. Sellers driving down.`}); }
+  if (doji) sigs.push({t:'warn', txt:'<b>Doji / indecision</b> — wait for next candle to confirm direction.'});
+
+  if (consec >= 3 && exhaustPct > 60) {
+    sigs.push({t:'warn', txt:`<b>${consec} consecutive ${consecDir==='bull'?'▲':'▼'} candles</b> — momentum may be exhausting. Risk of reversal or pullback.`});
+    if (consecDir==='bull') bear+=1; else bull+=1;
+  } else if (consec >= 2) {
+    sigs.push({t:consecDir, txt:`<b>${consec} candles same direction</b> — momentum building ${consecDir==='bull'?'upward':'downward'}.`});
+    if (consecDir==='bull') bull+=1; else bear+=1;
+  }
+
+  if (isExpanding) sigs.push({t:isBullLast?'bull':'bear', txt:`<b>Range expanding</b> — last candle ${(rangeRatio*100-100).toFixed(0)}% wider than average. Strong move in progress.`});
+  if (isContracting) sigs.push({t:'warn', txt:'<b>Range contracting</b> — compression. Breakout coming, wait for direction.'});
+
+  // Always show price position
+  if (pricePos > 0.85) {
+    bear+=1.5; sigs.push({t:'bear', txt:`Price at <b>${pp}% of range</b> — extremely near supply. Avoid new longs. Ideal zone for shorts.`});
+  } else if (pricePos > 0.75) {
+    bear+=1; sigs.push({t:'bear', txt:`Price at <b>${pp}% of range</b> — near supply zone. Risky for longs — if long, target TP1 only. Good for shorts.`});
+  } else if (pricePos >= 0.6 && pricePos <= 0.75) {
+    sigs.push({t:'warn', txt:`Price at <b>${pp}% of range</b> — upper half. Marginal for longs, TP1 only. Acceptable for shorts.`});
+  } else if (pricePos > 0.4 && pricePos < 0.6) {
+    sigs.push({t:'warn', txt:`Price at <b>${pp}% of range</b> — mid range. Either direction acceptable. Target TP1 first, then assess.`});
+  } else if (pricePos >= 0.25 && pricePos <= 0.4) {
+    bull+=0.5; sigs.push({t:'bull', txt:`Price at <b>${pp}% of range</b> — lower half. Good room above. Ideal territory for longs, TP1 and TP2 both reachable.`});
+  } else if (pricePos < 0.25 && pricePos >= 0.15) {
+    bull+=1; sigs.push({t:'bull', txt:`Price at <b>${pp}% of range</b> — near demand zone. Good for longs. Avoid new shorts here.`});
+  } else {
+    bull+=1.5; sigs.push({t:'bull', txt:`Price at <b>${pp}% of range</b> — extremely near demand. Ideal long zone. Avoid shorts entirely.`});
+  }
+
+  if (recentDelta > 0.5) { bull+=0.5; sigs.push({t:'bull', txt:'<b>Order flow</b> positive on recent candles — closes near highs, buyers absorbing.'}); }
+  if (recentDelta < -0.5) { bear+=0.5; sigs.push({t:'bear', txt:'<b>Order flow</b> negative on recent candles — closes near lows, sellers absorbing.'}); }
+
+  // R:R signal
+  if (rrGood==='bad') sigs.push({t:'warn', txt:`<b>R:R is ${rrStr}</b> — below 1.5:1, setup does not justify the risk. Skip this trade, wait for better positioning.`});
+  else if (rrGood==='ok') sigs.push({t:'warn', txt:`<b>R:R is ${rrStr}</b> — acceptable. Target TP1 only, don't push for TP2.`});
+  else sigs.push({t:'bull', txt:`<b>R:R is ${rrStr}</b> — good risk to reward. Both TP1 and TP2 are viable targets.`});
+
+  if (isStep) {
+    sigs.unshift({t:stepDir==='up'?'bull':'bear', txt:`<b>Step Index:</b> ${stepRun} consecutive ${stepDir} steps. ${stepRun>=4?'Run may be exhausting.':'Trend in motion.'}`});
+    if (stepRun>=4) { if(stepDir==='up') bear+=1.5; else bull+=1.5; }
+  }
+
+  // Bias
+  let bias, conf;
+  const total = bull + bear;
+  if (bull > bear) { bias='LONG'; conf=total>0?Math.min(94,Math.round((bull/total)*100)):50; }
+  else if (bear > bull) { bias='SHORT'; conf=total>0?Math.min(94,Math.round((bear/total)*100)):50; }
+  else { bias='WAIT'; conf=50; }
+
+  // Note
+  const modeTag = mode===10 ? 'H1/M15 bias check' : 'M5 entry';
+  const noteMap = {
+    LONG: structure==='bullish'
+      ? `Structure bullish. Price at ${pp}% of range — ${pricePos<0.5?'good room above':'watch supply nearby'}. ${bos==='bull'?'BOS confirmed. ':''}${rrGood==='bad'?'⚠ R:R too tight for current position — wait for pullback before entering.':'R:R is '+rrStr+' — viable setup.'}`
+      : `Mixed structure, signals lean long. Wait for a clean bullish candle close before entering. Don't chase — price needs to hold above ${fmt(last.h)}. R:R: ${rrStr}.`,
+    SHORT: structure==='bearish'
+      ? `Structure bearish. Price at ${pp}% of range — ${pricePos>0.5?'good room below':'watch demand nearby'}. ${bos==='bear'?'BOS confirmed. ':''}${rrGood==='bad'?'⚠ R:R too tight — wait for a bounce back up before shorting.':'R:R is '+rrStr+' — viable setup.'}`
+      : `Mixed structure, signals lean short. Wait for bearish confirmation candle. Don't short into obvious support. R:R: ${rrStr}.`,
+    WAIT: `No dominant bias. Structure is ${structure}. Price at ${pp}% of range. Sit out — wait for BOS or strong momentum candle to define direction.`
+  };
+
+  return { bias, conf, structure, bos, sigs, atr, bodyPct, consec, consecDir,
+    exhaustPct, pricePos, dp, fmt, stepRun, stepDir, rrStr, rrGood, shouldSkip,
+    levels: { hi:swingHigh, lo:swingLow, mid:swingLow+(swingHigh-swingLow)*0.5, cur:last.c },
+    scalp: { entry:last.c, slP:slPrice, tp1P:tp1Price, tp2P:tp2Price },
+    note: noteMap[bias] };
+}
+
+// ─── RENDER ──────────────────────────────────────────
+function render(r, cc) {
+  const res = document.getElementById('results');
+  res.style.display = 'block';
+
+  const cls = r.bias==='LONG'?'bull':r.bias==='SHORT'?'bear':'neutral';
+  const col = cls==='bull'?'var(--bull)':cls==='bear'?'var(--bear)':'var(--warn)';
+
+  // Skip warning
+  const sw = document.getElementById('skipWarn');
+  if (r.shouldSkip) {
+    sw.style.display = 'block';
+    sw.innerHTML = `⚠ <b>SKIP THIS TRADE</b> — R:R is ${r.rrStr}, below minimum 1.5:1. The signal may be valid but the math doesn't justify the risk from current price. Wait for a better entry position.`;
+  } else {
+    sw.style.display = 'none';
+  }
+
+  // Bias
+  const bb = document.getElementById('biasBlock');
+  bb.className = `bias-block ${cls} animate-in`;
+  document.getElementById('biasLbl').textContent = r.bias;
+  document.getElementById('biasSub').textContent = `${inst} · ${tf} · ${mode===5?'SCALP':'BALANCED'}`;
+  document.getElementById('confPct').textContent = r.conf + '%';
+  document.getElementById('confFill').style.width = r.conf + '%';
+  document.getElementById('biasNote').textContent = r.note;
+
+  // R:R badge
+  document.getElementById('rrBadge').innerHTML =
+    `<span class="rr-badge rr-${r.rrGood}">R:R ${r.rrStr} ${r.rrGood==='good'?'✓':r.rrGood==='ok'?'~':'✗'}</span>`;
+
+  document.getElementById('stepNote').style.display = isStep ? 'block' : 'none';
+
+  // Exhaustion
+  const ep = r.exhaustPct;
+  const exCol = ep<40?'var(--bull)':ep<70?'var(--warn)':'var(--bear)';
+  document.getElementById('exhaustText').innerHTML =
+    `<b style="color:${exCol}">${ep<40?'Fresh — trend likely has legs':ep<70?'Building — watch for slowdown':'High — reversal / pullback risk'}</b> (${ep}%)`;
+  const ef = document.getElementById('exhaustFill');
+  ef.style.width = ep + '%';
+  ef.style.background = `linear-gradient(90deg, var(--bull), ${exCol})`;
+
+  // Stats
+  document.getElementById('statStruct').textContent = r.structure.toUpperCase();
+  document.getElementById('statStruct').style.color = r.structure==='bullish'?'var(--bull)':r.structure==='bearish'?'var(--bear)':'var(--warn)';
+  document.getElementById('statATR').textContent = r.fmt(r.atr);
+  document.getElementById('statBody').textContent = r.bodyPct + '%';
+
+  // Signals
+  if (!r.sigs.length) r.sigs.push({t:'warn',txt:'No strong pattern detected. Wait for clearer setup.'});
+  document.getElementById('sigList').innerHTML = r.sigs.map(s => {
+    const icon = s.t==='bull'?'▲':s.t==='bear'?'▼':'◆';
+    const c = s.t==='bull'?'var(--bull)':s.t==='bear'?'var(--bear)':'var(--warn)';
+    return `<div class="sig-item"><div class="sig-icon" style="color:${c}">${icon}</div><div class="sig-text">${s.txt}</div></div>`;
+  }).join('');
+
+  // Levels
+  const lv = r.levels;
+  document.getElementById('levList').innerHTML = `
+    <div class="lev-row"><span class="lev-name">Supply / High</span><span class="lev-val" style="color:var(--bear)">${r.fmt(lv.hi)}</span><span class="lev-tag tag-supply">SUPPLY</span></div>
+    <div class="lev-row"><span class="lev-name">Mid Level</span><span class="lev-val" style="color:var(--warn)">${r.fmt(lv.mid)}</span><span class="lev-tag tag-mid">50%</span></div>
+    <div class="lev-row"><span class="lev-name">Demand / Low</span><span class="lev-val" style="color:var(--bull)">${r.fmt(lv.lo)}</span><span class="lev-tag tag-demand">DEMAND</span></div>
+    <div class="lev-row"><span class="lev-name">Current Price</span><span class="lev-val" style="color:var(--bright)">${r.fmt(lv.cur)}</span><span class="lev-tag tag-cur">NOW</span></div>
+  `;
+
+  // Scalp title
+  document.getElementById('scalpTitle').textContent = mode===5 ? 'Scalp Setup — Short Burst' : 'Trade Setup — Balanced';
+
+  // Scalp grid
+  const sc = r.scalp;
+  const rrCol = r.rrGood==='good'?'var(--bull)':r.rrGood==='ok'?'var(--warn)':'var(--bear)';
+  document.getElementById('scalpGrid').innerHTML = `
+    <div class="scalp-item"><div class="scalp-item-lbl">Entry</div><div class="scalp-item-val" style="color:${col}">${r.fmt(sc.entry)}</div></div>
+    <div class="scalp-item"><div class="scalp-item-lbl">Stop Loss</div><div class="scalp-item-val" style="color:var(--bear)">${r.fmt(sc.slP)}</div></div>
+    <div class="scalp-item"><div class="scalp-item-lbl">TP1</div><div class="scalp-item-val" style="color:var(--bull)">${r.fmt(sc.tp1P)}</div></div>
+    <div class="scalp-item"><div class="scalp-item-lbl">TP2</div><div class="scalp-item-val" style="color:var(--bull)">${r.fmt(sc.tp2P)}</div></div>
+    <div class="scalp-item"><div class="scalp-item-lbl">R:R Ratio</div><div class="scalp-item-val" style="color:${rrCol}">${r.rrStr}</div></div>
+    <div class="scalp-item"><div class="scalp-item-lbl">ATR (avg)</div><div class="scalp-item-val" style="color:var(--text)">${r.fmt(r.atr)}</div></div>
+  `;
+
+  drawChart(cc, r);
+  res.scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
+function drawChart(cc, r) {
+  const cv = document.getElementById('cv');
+  const dpr = window.devicePixelRatio || 1;
+  const W = cv.offsetWidth || 340;
+  const H = 140;
+  cv.width = W*dpr; cv.height = H*dpr;
+  cv.style.width = W+'px'; cv.style.height = H+'px';
+  const ctx = cv.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const pad = {t:10, b:10, l:6, r:50};
+  const cw = W - pad.l - pad.r;
+  const ch = H - pad.t - pad.b;
+  const hi = r.levels.hi, lo = r.levels.lo;
+  const span = hi - lo || 1;
+  const toY = p => pad.t + ch - ((p-lo)/span)*ch;
+  const n = cc.length;
+  const slotW = cw/n;
+  const barW = Math.min(slotW*0.5, 12);
+
+  // Zones
+  ctx.fillStyle = 'rgba(240,48,96,0.07)';
+  ctx.fillRect(pad.l, toY(hi), cw, Math.max(2, toY(hi - span*0.07) - toY(hi)));
+  ctx.fillStyle = 'rgba(5,240,160,0.07)';
+  ctx.fillRect(pad.l, toY(lo + span*0.07), cw, Math.max(2, toY(lo) - toY(lo+span*0.07)));
+
+  // Mid line
+  ctx.strokeStyle='rgba(240,192,48,0.2)'; ctx.setLineDash([3,5]); ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(pad.l,toY(r.levels.mid)); ctx.lineTo(pad.l+cw,toY(r.levels.mid)); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // TP/SL lines on right side
+  const sc = r.scalp;
+  const lineX = pad.l + cw + 4;
+  const lineW = 44;
+
+  const drawLevelLine = (price, color, label) => {
+    const y = toY(price);
+    if (y < pad.t - 5 || y > H - pad.b + 5) return;
+    ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.setLineDash([2,3]);
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l+cw, y); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = color; ctx.font = `${8*dpr/dpr}px IBM Plex Mono`;
+    ctx.textAlign = 'left';
+    ctx.fillText(label, lineX, y+3);
+  };
+
+  drawLevelLine(sc.tp2P, 'rgba(5,240,160,0.6)', 'TP2');
+  drawLevelLine(sc.tp1P, 'rgba(5,240,160,0.9)', 'TP1');
+  drawLevelLine(sc.slP, 'rgba(240,48,96,0.7)', 'SL');
+
+  // Candles
+  cc.forEach((c,i) => {
+    const x = pad.l + i*slotW + slotW/2;
+    const bull = c.c >= c.o;
+    const color = bull ? '#05f0a0' : '#f03060';
+    ctx.strokeStyle = color; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x,toY(c.h)); ctx.lineTo(x,toY(c.l)); ctx.stroke();
+    const bTop = toY(Math.max(c.o,c.c));
+    const bBot = toY(Math.min(c.o,c.c));
+    ctx.fillStyle = color;
+    ctx.globalAlpha = i===cc.length-1 ? 1 : 0.7;
+    ctx.fillRect(x-barW/2, bTop, barW, Math.max(1.5, bBot-bTop));
+    ctx.globalAlpha = 1;
+  });
+
+  // Current price label
+  ctx.fillStyle = 'rgba(200,224,240,0.8)';
+  ctx.font = `${9*dpr/dpr}px IBM Plex Mono`;
+  ctx.textAlign = 'left';
+  ctx.fillText(r.fmt(cc[n-1].c), lineX, toY(cc[n-1].c)-2);
+}
+
+// Init
+buildTF();
+buildRows();
+</script>
+</body>
+</html>
